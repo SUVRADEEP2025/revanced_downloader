@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:sentry/sentry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:clarity_flutter/clarity_flutter.dart';
 import 'package:rd_manager/models/models.dart';
 import 'package:rd_manager/screens/all_apps_view.dart';
 import 'package:rd_manager/screens/download_page.dart';
@@ -28,7 +29,16 @@ Future<void> main(List<String> args) async {
 List<String> globalArgs = <String>[];
 void initApp() async {
   WebSocketService.init();
-  runApp(const MyApp());
+
+  final config = ClarityConfig(
+    projectId: "z1t1vwlt41",
+    logLevel: LogLevel.None,
+  );
+
+  runApp(ClarityWidget(
+    app: const MyApp(),
+    clarityConfig: config,
+  ));
 }
 
 class MyApp extends StatefulWidget {
