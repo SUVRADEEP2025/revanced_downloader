@@ -1,7 +1,7 @@
 // import 'dart:developer';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:rd_manager/services/logger.dart';
 import 'package:rd_manager/download_coordinator.dart';
 import 'package:rd_manager/models/models.dart';

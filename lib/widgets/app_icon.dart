@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Rounded app icon with a graceful fallback glyph.
 class AppIcon extends StatelessWidget {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:sentry/sentry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,14 +31,11 @@ void initApp() async {
   WebSocketService.init();
 
   final config = ClarityConfig(
-    projectId: "z1t1vwlt41",
+    projectId: 'z1t1vwlt41',
     logLevel: LogLevel.None,
   );
 
-  runApp(ClarityWidget(
-    app: const MyApp(),
-    clarityConfig: config,
-  ));
+  runApp(ClarityWidget(app: const MyApp(), clarityConfig: config));
 }
 
 class MyApp extends StatefulWidget {

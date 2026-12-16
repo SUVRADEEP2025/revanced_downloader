@@ -82,7 +82,9 @@ void main() {
     await Sentry.close();
   });
 
-  Future<void> waitForSend({Duration timeout = const Duration(seconds: 20)}) async {
+  Future<void> waitForSend({
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
     final deadline = DateTime.now().add(timeout);
     while (transport.sendCount == 0 && DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -105,155 +107,148 @@ void main() {
     return (snapshot!['attributes'] as Map<String, Object?>)[key];
   }
 
-  test(
-    'agent run emits gen_ai spans grouped by one conversation id',
-    () async {
-      final answer = await AgentTracing.conversation(
-        id: 'conv_test_abc123',
-        userId: 'user-42',
-        email: 'dev@example.com',
-        body: () {
-          return AgentTracing.agent(
-            agentName: 'ReVance Assistant',
-            run: (agent) async {
-              final answer = await AgentTracing.chat(
-                provider: 'openai',
-                model: 'gpt-4o',
-                systemInstructions: 'You are a ReVance expert.',
-                inputMessages: [
-                  {
-                    'role': 'user',
-                    'parts': [
-                      {
-                        'type': 'text',
-                        'content': 'Which patches are safe to apply?',
-                      },
-                    ],
-                  },
-                ],
-                temperature: 0.2,
-                run: (chat) async {
-                  chat.setResponse(
-                    text: 'All verified patches are safe.',
-                    model: 'gpt-4o-2024-08-06',
-                    finishReasons: ['stop'],
-                  );
-                  chat.setUsage(inputTokens: 120, outputTokens: 24);
-                  return 'All verified patches are safe.';
+  test('agent run emits gen_ai spans grouped by one conversation id', () async {
+    final answer = await AgentTracing.conversation(
+      id: 'conv_test_abc123',
+      userId: 'user-42',
+      email: 'dev@example.com',
+      body: () {
+        return AgentTracing.agent(
+          agentName: 'ReVance Assistant',
+          run: (agent) async {
+            final answer = await AgentTracing.chat(
+              provider: 'openai',
+              model: 'gpt-4o',
+              systemInstructions: 'You are a ReVance expert.',
+              inputMessages: [
+                {
+                  'role': 'user',
+                  'parts': [
+                    {
+                      'type': 'text',
+                      'content': 'Which patches are safe to apply?',
+                    },
+                  ],
                 },
-              );
+              ],
+              temperature: 0.2,
+              run: (chat) async {
+                chat.setResponse(
+                  text: 'All verified patches are safe.',
+                  model: 'gpt-4o-2024-08-06',
+                  finishReasons: ['stop'],
+                );
+                chat.setUsage(inputTokens: 120, outputTokens: 24);
+                return 'All verified patches are safe.';
+              },
+            );
 
-              final repos = await AgentTracing.tool(
-                toolName: 'list_repos',
-                arguments: {'query': 'revanced'},
-                run: (span) async {
-                  span.setToolResult(['revanced-patches']);
-                  return ['revanced-patches'];
-                },
-              );
+            final repos = await AgentTracing.tool(
+              toolName: 'list_repos',
+              arguments: {'query': 'revanced'},
+              run: (span) async {
+                span.setToolResult(['revanced-patches']);
+                return ['revanced-patches'];
+              },
+            );
 
-              return '$answer (${repos.length} repo)';
-            },
-          );
-        },
-      );
+            return '$answer (${repos.length} repo)';
+          },
+        );
+      },
+    );
 
-      await waitForSend();
+    await waitForSend();
 
-      // The conversation wrapper returns the body's result unchanged.
-      expect(answer, 'All verified patches are safe. (1 repo)');
-      expect(
-        spans.keys,
-        containsAll(<String>[
-          'invoke_agent ReVance Assistant',
-          'chat gpt-4o',
-          'execute_tool list_repos',
-        ]),
-        reason: 'all three AI spans must reach the sender',
-      );
-
-      // Span hierarchy: model and tool calls nest under the agent run.
-      expect(spans['chat gpt-4o']!['parent'], 'invoke_agent ReVance Assistant');
-      expect(
-        spans['execute_tool list_repos']!['parent'],
-        'invoke_agent ReVance Assistant',
-      );
-
-      // Conversation grouping: one id across every AI span.
-      for (final name in <String>[
+    // The conversation wrapper returns the body's result unchanged.
+    expect(answer, 'All verified patches are safe. (1 repo)');
+    expect(
+      spans.keys,
+      containsAll(<String>[
         'invoke_agent ReVance Assistant',
         'chat gpt-4o',
         'execute_tool list_repos',
-      ]) {
-        expect(attr(name, 'gen_ai.conversation.id'), 'conv_test_abc123');
-      }
+      ]),
+      reason: 'all three AI spans must reach the sender',
+    );
 
-      // AI request span per the manual instrumentation contract.
-      expect(attr('chat gpt-4o', 'sentry.op'), 'gen_ai.chat');
-      expect(attr('chat gpt-4o', 'gen_ai.operation.name'), 'chat');
-      expect(attr('chat gpt-4o', 'gen_ai.provider.name'), 'openai');
-      expect(attr('chat gpt-4o', 'gen_ai.request.model'), 'gpt-4o');
-      expect(attr('chat gpt-4o', 'gen_ai.request.temperature'), 0.2);
-      expect(
-        attr('chat gpt-4o', 'gen_ai.system_instructions'),
-        'You are a ReVance expert.',
-      );
-      expect(
-        attr('chat gpt-4o', 'gen_ai.input.messages'),
-        contains('"role":"user"'),
-      );
-      expect(
-        attr('chat gpt-4o', 'gen_ai.output.messages'),
-        contains('All verified patches are safe.'),
-      );
-      expect(attr('chat gpt-4o', 'gen_ai.response.model'), 'gpt-4o-2024-08-06');
-      expect(attr('chat gpt-4o', 'gen_ai.usage.input_tokens'), 120);
-      expect(attr('chat gpt-4o', 'gen_ai.usage.output_tokens'), 24);
-      expect(attr('chat gpt-4o', 'gen_ai.usage.total_tokens'), 144);
+    // Span hierarchy: model and tool calls nest under the agent run.
+    expect(spans['chat gpt-4o']!['parent'], 'invoke_agent ReVance Assistant');
+    expect(
+      spans['execute_tool list_repos']!['parent'],
+      'invoke_agent ReVance Assistant',
+    );
 
-      // Tool span.
-      expect(
-        attr('execute_tool list_repos', 'sentry.op'),
-        'gen_ai.execute_tool',
-      );
-      expect(attr('execute_tool list_repos', 'gen_ai.tool.name'), 'list_repos');
-      expect(
-        attr('execute_tool list_repos', 'gen_ai.tool.call.arguments'),
-        contains('revanced'),
-      );
-      expect(
-        attr('execute_tool list_repos', 'gen_ai.tool.call.result'),
-        contains('revanced-patches'),
-      );
+    // Conversation grouping: one id across every AI span.
+    for (final name in <String>[
+      'invoke_agent ReVance Assistant',
+      'chat gpt-4o',
+      'execute_tool list_repos',
+    ]) {
+      expect(attr(name, 'gen_ai.conversation.id'), 'conv_test_abc123');
+    }
 
-      // Agent span.
-      expect(
-        attr('invoke_agent ReVance Assistant', 'sentry.op'),
-        'gen_ai.invoke_agent',
-      );
-      expect(
-        attr('invoke_agent ReVance Assistant', 'gen_ai.agent.name'),
-        'ReVance Assistant',
-      );
+    // AI request span per the manual instrumentation contract.
+    expect(attr('chat gpt-4o', 'sentry.op'), 'gen_ai.chat');
+    expect(attr('chat gpt-4o', 'gen_ai.operation.name'), 'chat');
+    expect(attr('chat gpt-4o', 'gen_ai.provider.name'), 'openai');
+    expect(attr('chat gpt-4o', 'gen_ai.request.model'), 'gpt-4o');
+    expect(attr('chat gpt-4o', 'gen_ai.request.temperature'), 0.2);
+    expect(
+      attr('chat gpt-4o', 'gen_ai.system_instructions'),
+      'You are a ReVance expert.',
+    );
+    expect(
+      attr('chat gpt-4o', 'gen_ai.input.messages'),
+      contains('"role":"user"'),
+    );
+    expect(
+      attr('chat gpt-4o', 'gen_ai.output.messages'),
+      contains('All verified patches are safe.'),
+    );
+    expect(attr('chat gpt-4o', 'gen_ai.response.model'), 'gpt-4o-2024-08-06');
+    expect(attr('chat gpt-4o', 'gen_ai.usage.input_tokens'), 120);
+    expect(attr('chat gpt-4o', 'gen_ai.usage.output_tokens'), 24);
+    expect(attr('chat gpt-4o', 'gen_ai.usage.total_tokens'), 144);
 
-      // The envelopes reached Sentry: at least one send, none rejected.
-      expect(
-        transport.sendCount,
-        greaterThan(0),
-        reason: 'no envelope left the app — check network/DSN',
-      );
-      expect(
-        transport.failureCount,
-        0,
-        reason: 'Sentry rejected an envelope (HTTP error or rate limit)',
-      );
-      debugPrint(
-        'Sentry ingest: ${transport.sendCount} envelope(s) accepted by '
-        'o4510758181208064.ingest.de.sentry.io, ${transport.failureCount} rejected.',
-      );
-    },
-    timeout: const Timeout(Duration(minutes: 1)),
-  );
+    // Tool span.
+    expect(attr('execute_tool list_repos', 'sentry.op'), 'gen_ai.execute_tool');
+    expect(attr('execute_tool list_repos', 'gen_ai.tool.name'), 'list_repos');
+    expect(
+      attr('execute_tool list_repos', 'gen_ai.tool.call.arguments'),
+      contains('revanced'),
+    );
+    expect(
+      attr('execute_tool list_repos', 'gen_ai.tool.call.result'),
+      contains('revanced-patches'),
+    );
+
+    // Agent span.
+    expect(
+      attr('invoke_agent ReVance Assistant', 'sentry.op'),
+      'gen_ai.invoke_agent',
+    );
+    expect(
+      attr('invoke_agent ReVance Assistant', 'gen_ai.agent.name'),
+      'ReVance Assistant',
+    );
+
+    // The envelopes reached Sentry: at least one send, none rejected.
+    expect(
+      transport.sendCount,
+      greaterThan(0),
+      reason: 'no envelope left the app — check network/DSN',
+    );
+    expect(
+      transport.failureCount,
+      0,
+      reason: 'Sentry rejected an envelope (HTTP error or rate limit)',
+    );
+    debugPrint(
+      'Sentry ingest: ${transport.sendCount} envelope(s) accepted by '
+      'o4510758181208064.ingest.de.sentry.io, ${transport.failureCount} rejected.',
+    );
+  }, timeout: const Timeout(Duration(minutes: 1)));
 
   test('failing tool call records an error span', () async {
     final sendsBefore = transport.sendCount;
@@ -278,9 +273,8 @@ void main() {
 
     // Wait for that erroring span's envelope to leave the app too.
     final deadline = DateTime.now().add(const Duration(seconds: 20));
-    while (
-      transport.sendCount == sendsBefore && DateTime.now().isBefore(deadline)
-    ) {
+    while (transport.sendCount == sendsBefore &&
+        DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     expect(
