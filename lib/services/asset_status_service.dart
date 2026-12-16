@@ -1,5 +1,4 @@
-import 'package:rd_manager/download_coordinator.dart'
-    show DownloadHistoryStore;
+import 'package:rd_manager/download_coordinator.dart' show DownloadHistoryStore;
 import 'package:rd_manager/models/github_asset.dart';
 import 'package:rd_manager/services/installed_apps_service.dart';
 import 'package:rd_manager/utils/version_utils.dart';
@@ -27,8 +26,7 @@ class AssetStatusService {
   Future<Set<String>> _downloaded() async {
     final cached = _downloadedNames;
     if (cached != null) return cached;
-    _downloadedNames =
-        await DownloadHistoryStore.instance.getDownloadedNames();
+    _downloadedNames = await DownloadHistoryStore.instance.getDownloadedNames();
     return _downloadedNames!;
   }
 
@@ -67,7 +65,9 @@ class AssetStatusService {
   }
 
   /// Resolves statuses for many assets.
-  Future<Map<String, AssetState>> resolveAll(Iterable<GithubAsset> assets) async {
+  Future<Map<String, AssetState>> resolveAll(
+    Iterable<GithubAsset> assets,
+  ) async {
     final statuses = <String, AssetState>{};
     for (final asset in assets) {
       statuses['${asset.id}'] = await resolve(asset);

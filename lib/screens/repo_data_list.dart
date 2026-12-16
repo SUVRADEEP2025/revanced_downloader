@@ -253,7 +253,8 @@ class _RepoDataListState extends State<RepoDataList> {
                                             customSemanticsActions: {
                                               CustomSemanticsAction(
                                                 label: 'delete',
-                                              ): () => _deleteRepo(repoIndex),
+                                              ): () =>
+                                                  _deleteRepo(repoIndex),
                                             },
                                             child: IconButton(
                                               icon: Icon(

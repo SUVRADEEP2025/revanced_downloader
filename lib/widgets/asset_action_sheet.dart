@@ -37,9 +37,9 @@ Future<void> showAssetActionSheet(
               const SizedBox(height: 16),
               Text(
                 asset.name,
-                style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: Theme.of(
+                  sheetContext,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
                 overflow: TextOverflow.ellipsis,
                 maxLines: 2,
               ),
@@ -103,9 +103,9 @@ Future<void> shareAssetLink(BuildContext context, String url) async {
     await ShareService.shareUrl(url);
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error sharing link: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error sharing link: $e')));
     }
   }
 }

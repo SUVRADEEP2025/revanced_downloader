@@ -15,7 +15,10 @@ library;
 String? extractVersionFromName(String name) {
   // Strip the extension first so trailing tokens like `-arm64-v8a.apk`
   // don't confuse the hyphen-based pattern.
-  final base = name.replaceAll(RegExp(r'\.(apk|aab)$', caseSensitive: false), '');
+  final base = name.replaceAll(
+    RegExp(r'\.(apk|aab)$', caseSensitive: false),
+    '',
+  );
 
   // 1. ..._v1.2.3... (most ReVanced builds use this form)
   final vDash = RegExp(r'_v(\d+(?:\.\d+)+)').firstMatch(base);

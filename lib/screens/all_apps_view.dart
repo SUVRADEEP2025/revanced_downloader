@@ -113,8 +113,9 @@ class _AllAppsViewState extends State<AllAppsView> {
 
   Future<void> _refreshStatuses() async {
     await AssetStatusService.instance.refresh();
-    final statuses = await AssetStatusService.instance
-        .resolveAll(_entries.map((e) => e.asset));
+    final statuses = await AssetStatusService.instance.resolveAll(
+      _entries.map((e) => e.asset),
+    );
     if (!mounted) return;
     setState(() => _statuses = statuses);
   }

@@ -105,7 +105,8 @@ class AgentTracing {
   static void setUser({String? id, String? email, String? username}) {
     assert(id != null || email != null || username != null);
     Sentry.configureScope(
-      (scope) => scope.setUser(SentryUser(id: id, email: email, username: username)),
+      (scope) =>
+          scope.setUser(SentryUser(id: id, email: email, username: username)),
     );
   }
 
@@ -220,19 +221,15 @@ class AgentTracing {
         if (entry.value != null) entry.key: _attribute(entry.value!),
     };
 
-    return Sentry.startSpan<T>(
-      spanName,
-      (span) async {
-        final genAiSpan = GenAiSpan._(span);
-        try {
-          return await run(genAiSpan);
-        } catch (error) {
-          genAiSpan.markFailed(error);
-          rethrow;
-        }
-      },
-      attributes: spanAttributes,
-    );
+    return Sentry.startSpan<T>(spanName, (span) async {
+      final genAiSpan = GenAiSpan._(span);
+      try {
+        return await run(genAiSpan);
+      } catch (error) {
+        genAiSpan.markFailed(error);
+        rethrow;
+      }
+    }, attributes: spanAttributes);
   }
 
   static String _newConversationId() => 'conv_${SentryId.newId()}';
@@ -288,7 +285,10 @@ class GenAiSpan {
     setAttribute('gen_ai.usage.output_tokens', outputTokens);
     setAttribute('gen_ai.usage.total_tokens', inputTokens + outputTokens);
     if (cacheReadInputTokens != null) {
-      setAttribute('gen_ai.usage.cache_read.input_tokens', cacheReadInputTokens);
+      setAttribute(
+        'gen_ai.usage.cache_read.input_tokens',
+        cacheReadInputTokens,
+      );
     }
     if (cacheCreationInputTokens != null) {
       setAttribute(

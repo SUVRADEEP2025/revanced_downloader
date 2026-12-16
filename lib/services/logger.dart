@@ -9,12 +9,18 @@ import 'package:sentry/sentry.dart';
 class AppLog {
   AppLog._();
 
-  static void trace(String message, {Map<String, SentryAttribute>? attributes}) {
+  static void trace(
+    String message, {
+    Map<String, SentryAttribute>? attributes,
+  }) {
     Sentry.logger.trace(message, attributes: attributes);
     _console('TRACE', message);
   }
 
-  static void debug(String message, {Map<String, SentryAttribute>? attributes}) {
+  static void debug(
+    String message, {
+    Map<String, SentryAttribute>? attributes,
+  }) {
     Sentry.logger.debug(message, attributes: attributes);
     _console('DEBUG', message);
   }
