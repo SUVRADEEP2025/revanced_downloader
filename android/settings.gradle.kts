@@ -19,8 +19,9 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "9.3.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.3.20" apply false
+    id("com.android.application") version "9.5.0" apply false
+    // Note: AGP 9.0+ includes built-in Kotlin; remove this line if Gradle reports a Kotlin plugin conflict
+    id("org.jetbrains.kotlin.android") version "2.4.21" apply false
 }
 
 include(":app")

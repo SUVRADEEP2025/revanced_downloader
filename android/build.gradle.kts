@@ -10,7 +10,7 @@ allprojects {
     buildscript {
         configurations.all {
             resolutionStrategy {
-                force("com.android.tools.build:gradle:9.3.1")
+                force("com.android.tools.build:gradle:9.5.0")
             }
         }
     }
@@ -32,7 +32,7 @@ subprojects {
     // Force every Android library/application subproject (e.g. sentry_flutter
     // which hardcodes compileSdk 36, flutter_file_downloader 34) to compile
     // against SDK 37+. Otherwise checkAarMetadata fails with:
-    // "Dependency ':jni' requires ... compile against version 37 or later
+    // "Dependency ':jni' requires ... compile against version 37 or laterssss
     //  or later ... :sentry_flutter is currently compiled against android-36."
     // Uses reflection so this script compiles without an AGP dependency.
     afterEvaluate {
@@ -77,8 +77,8 @@ subprojects {
 
     // Ensure Java compile settings for subprojects to avoid legacy Java 8 warnings
     tasks.withType<JavaCompile> {
-        sourceCompatibility = JavaVersion.VERSION_17.toString()
-        targetCompatibility = JavaVersion.VERSION_17.toString()
+        sourceCompatibility = JavaVersion.VERSION_21.toString()
+        targetCompatibility = JavaVersion.VERSION_21.toString()
         // Add deprecation lint to help locate deprecated API usage in dependencies
         options.compilerArgs.add("-Xlint:deprecation")
     }
