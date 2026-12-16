@@ -29,7 +29,7 @@ flutter build apk --release   # signed via android/key.properties
 - `MyApp` → permission/intro gate → `RepoSelector` (if repos exist) or `RepoDataList`
 - `DownloadPage`/`AllAppsView` (lib/screens/) own a `DownloadCoordinator` and fetch assets via `GithubApi` (lib/services/); icons are filled in lazily via `fillMissingIcons`
 - `DownloadCoordinator`: single active-download guard (`_isRunning`), watchdog Timer (60s inactivity timeout), `Completer`-based API, `ValueNotifier` progress/status
-- `DownloadHistoryStore`: singleton sqflite, table `downloads(name PK, digest, path)`, `ConflictAlgorithm.replace`
+- `DownloadHistoryStore`: singleton in-memory map of downloaded files (`name -> digest, path`); cleared on app restart (no persistent storage)
 - `RepoStorage` + `RepoData` (lib/models/): user repos in SharedPreferences; one built-in default from `secrets.dart`; read-only entries excluded from save
 - `WebSocketService`: connects to `ntfyHost` from `secrets.dart`, filters messages containing `sequence_id`, calls `NotificationsService.showNotification`
 

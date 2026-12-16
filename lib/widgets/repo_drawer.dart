@@ -33,12 +33,15 @@ class RepoDrawer extends StatelessWidget {
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.primary,
             ),
-            child: const Text(
-              'Repositories',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: Text(
+                'Repositories',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimary,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
@@ -74,6 +77,7 @@ class RepoDrawer extends StatelessWidget {
               color: isAllApps ? Theme.of(context).colorScheme.primary : null,
             ),
             title: const Text('All Apps'),
+            subtitle: const Text('Apps from all repositories'),
             selected: isAllApps,
             onTap: () {
               Navigator.pop(context);

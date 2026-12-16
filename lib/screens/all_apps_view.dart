@@ -203,8 +203,6 @@ class _AllAppsViewState extends State<AllAppsView> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) return const Center(child: CircularProgressIndicator());
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('All Apps'),
@@ -238,63 +236,83 @@ class _AllAppsViewState extends State<AllAppsView> {
         },
         onManageRepos: _openManageRepos,
       ),
-      body: RefreshIndicator(
+      body: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isLoading) return const Center(child: CircularProgressIndicator());
+
+    if (_errorMessage != null || _entries.isEmpty) {
+      final hasError = _errorMessage != null;
+      return RefreshIndicator(
         onRefresh: _fetchAllReleases,
-        child: _errorMessage != null || _entries.isEmpty
-            ? LayoutBuilder(
-                builder: (context, constraints) {
-                  return SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    child: SizedBox(
-                      height: constraints.maxHeight,
-                      child: Center(
-                        child: Text(
-                          _errorMessage ??
-                              'No apps found across all repositories.',
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              )
-            : Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: AppSearchBar(
-                      hintText: 'Search assets...',
-                      onChanged: (value) =>
-                          setState(() => _searchQuery = value),
-                    ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: SizedBox(
+                height: constraints.maxHeight,
+                child: EmptyState(
+                  icon: hasError ? Icons.error_outline : Icons.inbox_outlined,
+                  title: hasError ? 'Could not load apps' : 'No apps found',
+                  message:
+                      _errorMessage ??
+                      'No apps found across all repositories. Pull down to refresh.',
+                  action: FilledButton.tonalIcon(
+                    onPressed: _fetchAllReleases,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
                   ),
-                  Expanded(
-                    child: ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      itemCount: _filteredEntries.length,
-                      itemBuilder: (context, index) {
-                        final entry = _filteredEntries[index];
-                        final state = _statuses['${entry.asset.id}'];
-                        return AssetListItem(
-                          asset: entry.asset,
-                          repo: entry.repo,
-                          onTap: () => _showActionOptions(entry),
-                          onLongPress: () =>
-                              shareAssetLink(context, entry.asset.downloadUrl),
-                          status: switch (state) {
-                            AssetState.downloaded => AssetStatus.downloaded,
-                            AssetState.updatable => AssetStatus.updatable,
-                            AssetState.upToDate => AssetStatus.upToDate,
-                            _ => AssetStatus.none,
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                ),
               ),
+            );
+          },
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _fetchAllReleases,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: AppSearchBar(
+              hintText: 'Search assets...',
+              onChanged: (value) => setState(() => _searchQuery = value),
+            ),
+          ),
+          Expanded(
+            child: _filteredEntries.isEmpty
+                ? EmptyState(
+                    icon: Icons.search_off,
+                    title: 'No apps match "$_searchQuery"',
+                    message: 'Try a different search term.',
+                  )
+                : ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    itemCount: _filteredEntries.length,
+                    itemBuilder: (context, index) {
+                      final entry = _filteredEntries[index];
+                      final state = _statuses['${entry.asset.id}'];
+                      return AssetListItem(
+                        asset: entry.asset,
+                        repo: entry.repo,
+                        onTap: () => _showActionOptions(entry),
+                        onLongPress: () =>
+                            shareAssetLink(context, entry.asset.downloadUrl),
+                        status: switch (state) {
+                          AssetState.downloaded => AssetStatus.downloaded,
+                          AssetState.updatable => AssetStatus.updatable,
+                          AssetState.upToDate => AssetStatus.upToDate,
+                          _ => AssetStatus.none,
+                        },
+                      );
+                    },
+                  ),
+          ),
+        ],
       ),
     );
   }

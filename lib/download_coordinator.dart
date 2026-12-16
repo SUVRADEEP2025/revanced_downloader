@@ -9,7 +9,6 @@ import 'package:sentry/sentry.dart';
 import 'package:flutter_file_downloader/flutter_file_downloader.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:rd_manager/notifications.dart';
-import 'package:sqflite/sqflite.dart';
 
 class DownloadRequest {
   final String name;
@@ -23,51 +22,41 @@ class DownloadRequest {
   });
 }
 
+class DownloadRecord {
+  final String name;
+  final String digest;
+  final String path;
+
+  const DownloadRecord({
+    required this.name,
+    required this.digest,
+    required this.path,
+  });
+}
+
+/// Keeps downloaded files in memory only. Data is lost when the app restarts.
 class DownloadHistoryStore {
   DownloadHistoryStore._();
 
   static final DownloadHistoryStore instance = DownloadHistoryStore._();
-  Database? _db;
 
-  Future<Database> get database async {
-    if (_db != null) return _db!;
-
-    _db = await openDatabase(
-      'downloads.db',
-      version: 1,
-      onCreate: (db, version) {
-        return db.execute(
-          'CREATE TABLE downloads(name TEXT PRIMARY KEY, digest TEXT, path TEXT)',
-        );
-      },
-    );
-
-    return _db!;
-  }
+  final Map<String, DownloadRecord> _records = {};
 
   Future<void> insert({
     required String name,
     required String digest,
     required String path,
   }) async {
-    final db = await database;
-    await db.insert('downloads', {
-      'digest': digest,
-      'name': name,
-      'path': path,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    _records[name] = DownloadRecord(name: name, digest: digest, path: path);
   }
 
   /// Returns the set of asset file names present in the history.
   Future<Set<String>> getDownloadedNames() async {
-    final db = await database;
-    final rows = await db.query('downloads', columns: ['name']);
-    return rows.map((row) => row['name'] as String).toSet();
+    return _records.keys.toSet();
   }
 
   Future<void> close() async {
-    await _db?.close();
-    _db = null;
+    _records.clear();
   }
 }
 

@@ -24,18 +24,29 @@ Future<void> showAssetActionSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Theme.of(sheetContext).colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               Text(
-                'Action for ${asset.name}',
-                style: Theme.of(sheetContext).textTheme.headlineSmall?.copyWith(
+                asset.name,
+                style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
                 overflow: TextOverflow.ellipsis,
                 maxLines: 2,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Text(
                 repo != null
-                    ? 'From: ${repo.userName}/${repo.repoName}'
+                    ? 'From ${repo.userName}/${repo.repoName}'
                     : 'Choose how you want to handle this file.',
                 style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
                   color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
@@ -63,7 +74,7 @@ Future<void> showAssetActionSheet(
                     color: Theme.of(sheetContext).colorScheme.secondary,
                     onTap: () async {
                       Navigator.pop(sheetContext);
-                      await shareAssetLink(sheetContext, asset.downloadUrl);
+                      await shareAssetLink(context, asset.downloadUrl);
                     },
                   ),
                   _buildButton(
@@ -73,7 +84,7 @@ Future<void> showAssetActionSheet(
                     color: Theme.of(sheetContext).colorScheme.tertiary,
                     onTap: () async {
                       Navigator.pop(sheetContext);
-                      await _openInBrowser(sheetContext, asset.downloadUrl);
+                      await _openInBrowser(context, asset.downloadUrl);
                     },
                   ),
                 ],

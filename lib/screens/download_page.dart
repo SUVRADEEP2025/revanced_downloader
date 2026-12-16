@@ -225,36 +225,52 @@ class _DownloadPageState extends State<DownloadPage> {
   Widget _buildBody() {
     if (_isLoading) return const Center(child: CircularProgressIndicator());
 
-    return RefreshIndicator(
-      onRefresh: _fetchReleases,
-      child: _errorMessage != null || _assets.isEmpty
-          ? LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: SizedBox(
-                    height: constraints.maxHeight,
-                    child: Center(
-                      child: Text(_errorMessage ?? 'No assets found.'),
-                    ),
-                  ),
-                );
-              },
-            )
-          : Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: AppSearchBar(
-                    hintText: 'Search assets...',
-                    onChanged: (value) => setState(() => _searchQuery = value),
+    if (_errorMessage != null || _assets.isEmpty) {
+      final hasError = _errorMessage != null;
+      return RefreshIndicator(
+        onRefresh: _fetchReleases,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: SizedBox(
+                height: constraints.maxHeight,
+                child: EmptyState(
+                  icon: hasError ? Icons.error_outline : Icons.inbox_outlined,
+                  title: hasError ? 'Could not load assets' : 'No assets found',
+                  message: _errorMessage ?? 'Pull down to refresh.',
+                  action: FilledButton.tonalIcon(
+                    onPressed: _fetchReleases,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
                   ),
                 ),
-                Expanded(
-                  child: ListView.builder(
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _fetchReleases,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: AppSearchBar(
+              hintText: 'Search assets...',
+              onChanged: (value) => setState(() => _searchQuery = value),
+            ),
+          ),
+          Expanded(
+            child: _filteredAssets.isEmpty
+                ? EmptyState(
+                    icon: Icons.search_off,
+                    title: 'No assets match "$_searchQuery"',
+                    message: 'Try a different search term.',
+                  )
+                : ListView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
                     itemCount: _filteredAssets.length,
                     itemBuilder: (context, index) {
@@ -274,9 +290,9 @@ class _DownloadPageState extends State<DownloadPage> {
                       );
                     },
                   ),
-                ),
-              ],
-            ),
+          ),
+        ],
+      ),
     );
   }
 }

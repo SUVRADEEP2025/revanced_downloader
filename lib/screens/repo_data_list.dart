@@ -184,6 +184,7 @@ class _RepoDataListState extends State<RepoDataList> {
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           itemBuilder: (context, index) {
                             final repo = _filteredRepos[index];
+                            final repoIndex = _repos.indexOf(repo);
                             return Card(
                               margin: const EdgeInsets.symmetric(
                                 horizontal: 16,
@@ -243,7 +244,7 @@ class _RepoDataListState extends State<RepoDataList> {
                                             ),
                                             tooltip: 'Edit repository',
                                             onPressed: () => _showAddDialog(
-                                              index: index,
+                                              index: repoIndex,
                                               initialUser: repo.userName,
                                               initialRepo: repo.repoName,
                                             ),
@@ -252,8 +253,7 @@ class _RepoDataListState extends State<RepoDataList> {
                                             customSemanticsActions: {
                                               CustomSemanticsAction(
                                                 label: 'delete',
-                                              ): () =>
-                                                  _deleteRepo(index),
+                                              ): () => _deleteRepo(repoIndex),
                                             },
                                             child: IconButton(
                                               icon: Icon(
@@ -264,7 +264,7 @@ class _RepoDataListState extends State<RepoDataList> {
                                               ),
                                               tooltip: 'Delete repository',
                                               onPressed: () =>
-                                                  _deleteRepo(index),
+                                                  _deleteRepo(repoIndex),
                                             ),
                                           ),
                                         ],
