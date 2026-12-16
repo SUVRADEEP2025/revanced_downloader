@@ -60,3 +60,5 @@ sentry.properties
 .commandcode/
 .freebuff/
 .crush/
+# Widget Preview related
+.widget_preview/

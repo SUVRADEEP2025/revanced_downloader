@@ -11,6 +11,7 @@ import 'package:rd_manager/screens/repo_data_list.dart';
 import 'package:rd_manager/theme.dart';
 import 'package:rd_manager/websocket.dart';
 import 'package:rd_manager/notifications.dart';
+import 'package:background_downloader/background_downloader.dart';
 import 'dart:async';
 
 const String kSentryDsn =
@@ -19,6 +20,8 @@ const String kSentryDsn =
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   globalArgs = args;
+
+  await FileDownloader().start(autoCleanDatabase: true);
 
   await Sentry.init((options) {
     options.dsn = kSentryDsn;

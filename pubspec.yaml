@@ -37,7 +37,6 @@ dependencies:
   sn_progress_dialog: ^3.0.0
   linear_progress_bar: ^3.0.0
   flutter_cache_manager: ^3.4.1
-  flutter_file_downloader: ^2.1.1
   path_provider: ^2.1.2
   shared_preferences: ^2.2.2
   pretty_animated_buttons: ^0.0.2
@@ -55,6 +54,7 @@ dependencies:
   sentry: ^10.0.0
   clarity_flutter: ^1.10.1
   material_ui: ^1.14.0
+  background_downloader: ^9.8.0
 
 dev_dependencies:
   flutter_test:

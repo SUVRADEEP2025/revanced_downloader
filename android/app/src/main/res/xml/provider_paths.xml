@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <paths>
+    <cache-path path="." name="app_cache" />
     <external-path path="com/revance/rd_manager" name="files_root" />
     <external-path path="." name="external_storage_root" />
 </paths>

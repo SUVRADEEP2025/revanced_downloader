@@ -10,10 +10,11 @@ sentry-cli = "latest"
 "npm:surge" = "latest"
 gradle = "latest"
 biome = "latest"
+kotlin-toolchain = "latest"
 
 [settings]
 experimental = true
 
 [tasks.deploy]
-run = "surge landing/ revancedownloader.surge.sh"
+run = "surge publish landing/"
 description = "Deploy the landing page to static site"

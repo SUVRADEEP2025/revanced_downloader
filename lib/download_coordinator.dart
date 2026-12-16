@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:rd_manager/services/logger.dart';
 import 'package:sentry/sentry.dart';
-import 'package:flutter_file_downloader/flutter_file_downloader.dart';
+import 'package:background_downloader/background_downloader.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:rd_manager/notifications.dart';
 
@@ -50,7 +50,6 @@ class DownloadHistoryStore {
     _records[name] = DownloadRecord(name: name, digest: digest, path: path);
   }
 
-  /// Returns the set of asset file names present in the history.
   Future<Set<String>> getDownloadedNames() async {
     return _records.keys.toSet();
   }
@@ -70,7 +69,9 @@ class DownloadCoordinator {
 
   Timer? _watchdog;
   Completer<void>? _completion;
-  int? _downloadId;
+  Transfer? _transfer;
+  VoidCallback? _transferProgressListener;
+  int _runGeneration = 0;
   bool _isCancelled = false;
   bool _isRunning = false;
   VoidCallback? _onCancelled;
@@ -94,7 +95,7 @@ class DownloadCoordinator {
 
     _isRunning = true;
     _isCancelled = false;
-    _downloadId = null;
+    final generation = ++_runGeneration;
     _onCancelled = onCancelled;
     progressNotifier.value = 0;
     statusNotifier.value = 'Starting...';
@@ -103,98 +104,147 @@ class DownloadCoordinator {
     _resetWatchdog(
       timeout: inactivityTimeout,
       onTimeout: () {
+        if (!_isCurrentRun(generation)) return;
         cancelDownload();
         onError?.call('Download timed out due to inactivity.');
       },
     );
 
-    FileDownloader.downloadFile(
-      url: request.url,
-      name: request.name,
-      notificationType: NotificationType.all,
-      onDownloadRequestIdReceived: (id) {
-        _downloadId = id;
-      },
-      onProgress: (_, progress) {
-        if (_isCancelled) return;
+    unawaited(
+      _runDownload(
+        request,
+        generation: generation,
+        inactivityTimeout: inactivityTimeout,
+        onCompleted: onCompleted,
+        onError: onError,
+      ),
+    );
+
+    return _completion!.future;
+  }
+
+  Future<void> _runDownload(
+    DownloadRequest request, {
+    required int generation,
+    required Duration inactivityTimeout,
+    VoidCallback? onCompleted,
+    ValueChanged<String>? onError,
+  }) async {
+    Transfer? transfer;
+    try {
+      final task = DownloadTask(
+        url: request.url,
+        filename: request.name,
+        directory: 'ReVancedDownloader',
+        baseDirectory: BaseDirectory.temporary,
+        transferHints: {TransferHint.userInitiated, TransferHint.largeFile},
+        notificationConfig: TaskNotificationConfig(
+          running: TaskNotification('Downloading', '{filename} - {progress}'),
+          complete: TaskNotification('Download complete', '{filename}'),
+          error: TaskNotification('Download failed', '{filename}'),
+          canceled: TaskNotification('Download canceled', '{filename}'),
+          progressBar: true,
+        ),
+      );
+      transfer = await FileDownloader().transfers.start(task);
+      if (!_isCurrentRun(generation)) {
+        await transfer.cancel();
+        return;
+      }
+
+      _transfer = transfer;
+      Null progressListener() {
+        if (!_isCurrentRun(generation)) return;
+        final progress = transfer!.progressNotifier.value;
+        if (progress == null) return;
 
         _resetWatchdog(
           timeout: inactivityTimeout,
           onTimeout: () {
+            if (!_isCurrentRun(generation)) return;
             cancelDownload();
             onError?.call('Download timed out due to inactivity.');
           },
         );
-        progressNotifier.value = progress / 100;
-        statusNotifier.value = '${progress.toStringAsFixed(1)}%';
-      },
-      onDownloadError: (message) {
-        _finish();
-        if (_isCancelled) return;
-        onError?.call('Download error: $message');
-      },
-      onDownloadCompleted: (path) async {
-        if (_isCancelled) {
-          _finish();
-          return;
-        }
+        progressNotifier.value = progress;
+        statusNotifier.value = '${(progress * 100).toStringAsFixed(1)}%';
+      }
 
-        String? failureContext;
-        try {
-          failureContext = 'processing downloaded file';
-          failureContext = 'verifying download';
-          statusNotifier.value = 'Verifying download...';
-          await _verifyDigest(path: path, digest: request.digest);
+      _transferProgressListener = progressListener;
+      transfer.progressNotifier.addListener(progressListener);
+      progressListener();
 
-          failureContext = 'saving download metadata';
-          statusNotifier.value = 'Saving download metadata...';
-          await DownloadHistoryStore.instance.insert(
-            name: request.name,
-            digest: request.digest,
-            path: path,
-          );
+      final file = await transfer.file;
+      if (!_isCurrentRun(generation)) return;
+      _watchdog?.cancel();
+      _watchdog = null;
 
-          failureContext = 'launching installer';
-          statusNotifier.value = 'Launching installer...';
-          await _channel.invokeMethod('installApk', {'path': path});
-          AppLog.info(
-            'Installer launched',
-            attributes: {
-              'download.name': SentryAttribute.string(request.name),
-              'download.url': SentryAttribute.string(request.url),
-            },
-          );
-          await NotificationsService.showNotification(
-            id: 2,
-            title: 'Installation',
-            body: 'Installer opened successfully',
-          );
+      String? failureContext;
+      try {
+        failureContext = 'verifying download';
+        statusNotifier.value = 'Verifying download...';
+        await _verifyDigest(path: file.path, digest: request.digest);
 
-          _finish();
-          onCompleted?.call();
-        } catch (e) {
-          _finish();
-          AppLog.error(
-            'Download post-processing failed ($failureContext)',
-            exception: e,
-          );
-        }
-      },
-    );
+        failureContext = 'saving download metadata';
+        statusNotifier.value = 'Saving download metadata...';
+        await DownloadHistoryStore.instance.insert(
+          name: request.name,
+          digest: request.digest,
+          path: file.path,
+        );
 
-    return _completion!.future;
+        failureContext = 'launching installer';
+        statusNotifier.value = 'Launching installer...';
+        await _channel.invokeMethod('installApk', {'path': file.path});
+        AppLog.info(
+          'Installer launched',
+          attributes: {
+            'download.name': SentryAttribute.string(request.name),
+            'download.url': SentryAttribute.string(request.url),
+          },
+        );
+        await NotificationsService.showNotification(
+          id: 2,
+          title: 'Installation',
+          body: 'Installer opened successfully',
+        );
+
+        _finish(generation: generation);
+        onCompleted?.call();
+      } catch (e) {
+        _finish(generation: generation);
+        AppLog.error(
+          'Download post-processing failed ($failureContext)',
+          exception: e,
+        );
+      }
+    } catch (e) {
+      if (!_isCurrentRun(generation)) return;
+      _finish(generation: generation);
+      AppLog.error('Download failed', exception: e);
+      onError?.call('Download error: $e');
+    }
   }
 
   void cancelDownload() {
     if (!_isRunning || _isCancelled) return;
 
     _isCancelled = true;
-    final id = _downloadId;
-    if (id != null) {
-      FileDownloader.cancelDownload(id);
+    final generation = _runGeneration;
+    final transfer = _transfer;
+    if (transfer != null) {
+      unawaited(_cancelTransfer(transfer));
     }
     _onCancelled?.call();
-    _finish();
+    _finish(generation: generation);
+  }
+
+  Future<void> _cancelTransfer(Transfer transfer) async {
+    try {
+      await transfer.cancel();
+    } catch (e) {
+      AppLog.error('Failed to cancel download', exception: e);
+    }
   }
 
   void dispose() {
@@ -212,10 +262,22 @@ class DownloadCoordinator {
     _watchdog = Timer(timeout, onTimeout);
   }
 
-  void _finish() {
+  bool _isCurrentRun(int generation) =>
+      generation == _runGeneration && _isRunning && !_isCancelled;
+
+  void _finish({required int generation}) {
+    if (generation != _runGeneration) return;
+
     _watchdog?.cancel();
     _watchdog = null;
-    _downloadId = null;
+    final transfer = _transfer;
+    final progressListener = _transferProgressListener;
+    if (transfer != null && progressListener != null) {
+      transfer.progressNotifier.removeListener(progressListener);
+    }
+    transfer?.dispose();
+    _transfer = null;
+    _transferProgressListener = null;
     _onCancelled = null;
     _isRunning = false;
     if (!(_completion?.isCompleted ?? true)) {
@@ -232,7 +294,6 @@ class DownloadCoordinator {
       if (digest.trim().isNotEmpty) {
         throw Exception('Invalid digest format.');
       }
-      // No digest provided (empty/whitespace) – skip verification.
       return;
     }
 
