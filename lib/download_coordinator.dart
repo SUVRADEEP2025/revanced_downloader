@@ -137,6 +137,7 @@ class DownloadCoordinator {
         filename: request.name,
         directory: 'ReVancedDownloader',
         baseDirectory: BaseDirectory.temporary,
+        updates: Updates.statusAndProgress,
         transferHints: {TransferHint.userInitiated, TransferHint.largeFile},
         notificationConfig: TaskNotificationConfig(
           running: TaskNotification('Downloading', '{filename} - {progress}'),

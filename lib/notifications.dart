@@ -6,6 +6,14 @@ class NotificationsService {
       FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
 
+  static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
+    'basic_channel',
+    'Basic Notifications',
+    description: 'Channel for basic app notifications',
+    importance: Importance.high,
+    playSound: true,
+  );
+
   static Future<void> init() async {
     if (_initialized) return;
 
@@ -18,6 +26,13 @@ class NotificationsService {
       );
 
       await _plugin.initialize(settings: initSettings);
+
+      final androidPlugin = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await androidPlugin?.createNotificationChannel(_channel);
+
       _initialized = true;
     } catch (e) {
       AppLog.error('Failed to init notifications', exception: e);
@@ -40,8 +55,9 @@ class NotificationsService {
         AndroidNotificationDetails(
           'basic_channel',
           'Basic Notifications',
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
+          channelDescription: 'Channel for basic app notifications',
+          importance: Importance.high,
+          priority: Priority.high,
           playSound: true,
         );
 
@@ -49,12 +65,16 @@ class NotificationsService {
       android: androidDetails,
     );
 
-    await _plugin.show(
-      id: id,
-      title: title,
-      body: body,
-      notificationDetails: details,
-    );
+    try {
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: details,
+      );
+    } catch (e) {
+      AppLog.error('Failed to show notification', exception: e);
+    }
   }
 
   static Future<void> register() async {
@@ -63,6 +83,16 @@ class NotificationsService {
     if (!_initialized) {
       AppLog.warn('Notifications not initialized, skipping registration');
       return;
+    }
+
+    try {
+      final androidPlugin = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await androidPlugin?.requestNotificationsPermission();
+    } catch (e) {
+      AppLog.error('Failed to request notification permission', exception: e);
     }
   }
 }
